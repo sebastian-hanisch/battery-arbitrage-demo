@@ -11,9 +11,10 @@
    negative, no binary "not simultaneously" variable is needed to rule out
    charging and discharging in the very same hour: replacing any such pair
    with the equivalent single net move (same state of charge afterwards)
-   changes the hour's cash flow by p * (1/eta - 1) * discharge >= 0 for a
-   price p >= 0, so a simultaneous pair is never strictly better (an exact
-   tie only for p = 0 or eta = 1), and the LP solver is free to return
+   changes the hour's cash flow by p * (1/eta - 1) * discharge if the net
+   move is charging and by p * (1 - eta) * charge if it is discharging, both
+   >= 0 for a price p >= 0, so a simultaneous pair is never strictly better
+   (an exact tie only for p = 0 or eta = 1), and the LP solver is free to return
    either representation without changing the profit; net_flow() below
    nets them into a single number per hour purely for display.
 
@@ -168,8 +169,9 @@ def naive_heuristic(problem: BatteryProblem) -> ScheduleResult:
     capacity/rate limits allow in hour order, without ever re-checking
     whether a later, even cheaper/pricier hour might have been a better
     choice once the state of charge is actually tracked. Never discharges
-    below the starting state of charge, matching the same "don't end the
-    day worse off than you started" rule the LP is held to."""
+    below the starting state of charge, at any hour. That is stricter than
+    the LP, which only has to reach the starting level again at the end of
+    the day."""
     T = problem.n_periods
     leg_eta = problem.leg_efficiency
     charge = np.zeros(T)

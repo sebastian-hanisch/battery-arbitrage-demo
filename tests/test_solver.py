@@ -1,4 +1,6 @@
 import numpy as np
+import pytest
+from scipy.optimize import linprog
 
 from battery_constants import PRICE_PRESETS
 from battery_model import build_problem, is_feasible_schedule
@@ -53,6 +55,22 @@ def test_lp_never_worse_than_naive_heuristic_on_real_price_data():
         assert is_feasible_schedule(problem, lp_result.charge, lp_result.discharge)
         assert is_feasible_schedule(problem, naive_result.charge, naive_result.discharge)
         assert lp_result.profit >= naive_result.profit - 1e-6, name
+
+
+def test_optimum_under_the_heuristics_stricter_soc_rule_on_the_volatile_day():
+    # README und App: Die Heuristik entlädt nie unter den Anfangsstand (auch tagsüber nicht), die LP muss ihn erst am
+    # Tagesende erreichen. Mit derselben strengeren Regel kommt das Optimum am volatilen Tag nur auf 1,68 statt 3,23 EUR.
+    prices = PRICE_PRESETS["Volatiler Tag (13.08.2026)"]
+    problem = build_problem(prices, capacity_kwh=10.0, max_rate_kw=5.0, efficiency=0.90, start_soc_kwh=5.0)
+    leg = problem.leg_efficiency
+    lower = np.tril(np.ones((24, 24)))
+    soc_change = np.hstack([leg * lower, -lower / leg])  # SoC[t] - Anfangsstand
+    cost = np.concatenate([problem.prices_per_kwh, -problem.prices_per_kwh])
+    res = linprog(cost, A_ub=np.vstack([soc_change, -soc_change]), b_ub=np.concatenate([np.full(24, 5.0), np.zeros(24)]),
+                  bounds=[(0, 5.0)] * 48, method="highs")
+    assert res.success
+    assert -res.fun == pytest.approx(1.68, abs=0.005)
+    assert lp_optimal(problem).profit == pytest.approx(3.23, abs=0.005)
 
 
 def test_net_flow_reproduces_the_same_profit():

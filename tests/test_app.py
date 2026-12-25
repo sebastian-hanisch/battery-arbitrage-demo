@@ -18,3 +18,16 @@ def test_app_loads_without_exception():
     at = AppTest.from_file(APP_PATH)
     at.run(timeout=120)
     assert not at.exception, [str(e) for e in at.exception]
+
+
+def test_loss_hint_names_the_unsold_energy_on_the_quiet_day():
+    # Am ruhigen Tag bringen die beiden abgeschlossenen Geschäfte Gewinn; das Minus kommt vom Kauf in Stunde 23,
+    # der nicht mehr verkauft wird. Der Hinweis darf deshalb nicht "Zyklen, die sich nicht lohnen" behaupten.
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=120)
+    at.selectbox[0].set_value("Ruhiger Tag (17.08.2026)").run(timeout=120)
+    assert not at.exception, [str(e) for e in at.exception]
+    hints = [i.value for i in at.info if "verliert" in i.value]
+    assert len(hints) == 1
+    assert "4,74 kWh mehr im Speicher" in hints[0]
+    assert "nicht lohnen" not in hints[0]

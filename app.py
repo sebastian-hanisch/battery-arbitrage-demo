@@ -111,8 +111,7 @@ with st.sidebar:
     max_rate = st.slider("Max. Lade-/Entladeleistung (kW)", 0.5, 25.0, max_rate_default, step=0.5)
     efficiency = st.slider(
         "Round-Trip-Wirkungsgrad", 0.5, 1.0, efficiency_default, step=0.01,
-        help="Anteil der Energie, der nach einem vollen Lade-Entlade-Zyklus noch nutzbar ist. "
-             "Reale Batteriespeicher liegen meist zwischen 85 % und 95 %.",
+        help="Anteil der Energie, der nach einem vollen Lade-Entlade-Zyklus noch nutzbar ist.",
     )
     start_fraction = st.slider("Start-Ladezustand (Anteil der Kapazität)", 0.0, 1.0, start_fraction_default, step=0.05)
 
@@ -145,10 +144,16 @@ diff = lp_result.profit - naive_result.profit
 m3.metric("Zusätzlicher Gewinn", f"{diff:.2f} €", delta=f"{100 * diff / abs(naive_result.profit):.0f} %" if abs(naive_result.profit) > 1e-6 else None)
 
 if naive_result.profit < 0:
+    left_over = float(naive_result.soc[-1]) - problem.start_soc_kwh
+    left_over_text = (
+        f" Hier liegen am Tagesende {left_over:.2f}".replace(".", ",")
+        + " kWh mehr im Speicher als zu Beginn: Ihr Einkauf steht in der Rechnung, ein Verkauf steht ihm nicht gegenüber."
+    ) if left_over > 0.005 else ""
     st.info(
-        "In diesem Szenario **verliert** die naive Heuristik sogar Geld — sie zahlt für Lade-/"
-        "Entladezyklen, die sich bei diesem Preisverlauf und Wirkungsgrad nicht lohnen. Die "
-        "LP-Lösung kann das nicht: Nichtstun (Gewinn 0) ist immer eine zulässige Option, die "
+        "In diesem Szenario **verliert** die naive Heuristik sogar Geld. Sie wählt die Stunden allein nach dem "
+        "Preisrang und prüft nicht, ob sich ein Kauf lohnt oder ob die Energie am selben Tag noch verkauft wird."
+        + left_over_text
+        + " Die LP-Lösung kann nicht im Minus landen: Nichtstun (Gewinn 0) ist immer eine zulässige Option, die "
         "LP-Lösung ist also nie schlechter."
     )
 
@@ -169,10 +174,13 @@ Gewinn maximiert.
 **Naive Heuristik:** Sortiert die Stunden nach Preis, lädt im günstigsten Drittel, entlädt im
 teuersten Drittel der Stunden — und zwar der Reihe nach, soweit Ladezustand und Leistung es gerade
 hergeben. Welche Stunden sich über den ganzen Tag zusammen am meisten lohnen, prüft sie nicht.
+Sie entlädt nie unter den Anfangsstand, auch nicht tagsüber; das LP muss den Anfangsstand erst am
+Tagesende wieder erreichen. Ein Teil des Abstands kommt daher: Mit derselben strengeren Regel käme
+auch das Optimum am volatilen Beispieltag (voreingestellte Batterie) nur auf 1,68 € statt 3,23 €.
 
 **LP-optimal:** Ein lineares Programm über alle 24 Stunden gleichzeitig, das den Ladezustand
-Stunde für Stunde exakt mitführt. Bei Preisen ab 0 €/MWh lohnt sich gleichzeitiges Laden und
-Entladen in derselben Stunde nie wirklich besser als eine der beiden Aktionen allein — das LP
+Stunde für Stunde exakt mitführt. Bei Preisen ab 0 €/MWh ist gleichzeitiges Laden und
+Entladen in derselben Stunde nie besser als eine der beiden Aktionen allein — das LP
 braucht dort keine Ganzzahligkeitsbedingung (höchstens als gleich gute Darstellung, dann rein
 optisch zu einer einzigen Nettozahl je Stunde zusammengefasst). Bei negativen Preisen gilt das
 nicht: Das reine LP könnte gleichzeitig laden und entladen und so die Verlustenergie gegen
@@ -201,8 +209,8 @@ Ohne Verluste wäre das schlicht *Ladezustand + Eingeladenes − Ausgeladenes*. 
 Round-Trip-Wirkungsgrad $\eta$ (z. B. 0,90 = 90 %) sagt aber, wie viel der eingeladenen Energie
 nach einem vollen Lade-Entlade-Zyklus tatsächlich noch nutzbar ist. Damit dieser eine Verlust
 nicht willkürlich nur einer Richtung zugeschlagen wird, verteilt ihn das Modell symmetrisch:
-$\sqrt{\eta}$ geht beim Laden "verloren", $\sqrt{\eta}$ nochmal beim Entladen — zusammen ergibt
-das für einen kompletten Zyklus wieder genau $\eta$.
+Beim Laden kommt der Anteil $\sqrt{\eta}$ der eingekauften Energie im Speicher an, beim Entladen
+erreicht wieder der Anteil $\sqrt{\eta}$ das Netz — für einen kompletten Zyklus zusammen genau $\eta$.
 
 **Zielfunktion — Gewinn über alle 24 Stunden maximieren:**
 
@@ -222,9 +230,10 @@ Man könnte vermuten, es brauche eine zusätzliche Regel, die verhindert, dass $
 und $\text{discharge}_t$ in derselben Stunde beide positiv sind — ökonomisch wäre das ja unsinnig.
 Bei Preisen $\text{price}_t \geq 0$ ist sie tatsächlich nicht nötig: Ersetzt man ein gleichzeitiges
 Paar durch die eine Nettoaktion mit demselben Ladezustand danach, wächst der Gewinn dieser Stunde
-um $\text{price}_t \cdot (1/\eta - 1) \cdot \text{discharge}_t \geq 0$ (bei $\eta = 1$ oder Preis 0 ein
-exaktes Unentschieden). Das Paar ist also bestenfalls gleichwertig, nie besser — der Solver hat
-keinen Anreiz dazu.
+um $\text{price}_t \cdot (1/\eta - 1) \cdot \text{discharge}_t$, wenn netto geladen wird, und um
+$\text{price}_t \cdot (1 - \eta) \cdot \text{charge}_t$, wenn netto entladen wird. Beides ist
+$\geq 0$ (bei $\eta = 1$ oder Preis 0 ein exaktes Unentschieden). Das Paar ist also bestenfalls
+gleichwertig, nie besser.
 
 Bei **negativen Preisen** kippt das Argument: Wer in einer Stunde mit $\text{price}_t < 0$
 gleichzeitig lädt und genau so viel entlädt, dass der Ladezustand gleich bleibt, wird für die
