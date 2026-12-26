@@ -47,6 +47,17 @@ naiven "billig laden, teuer entladen"-Heuristik. Hintergrund im Expander "Wie fu
 Demo?" unten sowie formal hergeleitet im Expander "📐 Mathematische Formulierung".
 """
 )
+
+# erklaerseite:einfach:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/batterie-handeln-erklaert.json, nicht von Hand ändern)
+with st.expander("💬 In einfachen Worten"):
+    st.markdown(
+        """
+Ein Batteriespeicher kauft Strom, wenn er billig ist, und verkauft ihn, wenn er teuer ist. Beim Speichern geht aber ein Teil verloren, deshalb reicht ein etwas höherer Verkaufspreis nicht. Außerdem fasst der Speicher nur eine begrenzte Menge und lädt nur begrenzt schnell, sodass jede Stunde die folgenden beeinflusst. Die Demo vergleicht an deutschen Börsenpreisen eine Faustregel, die nach den billigsten und teuersten Stunden handelt, mit dem Plan, der den ganzen Tag gemeinsam betrachtet. Beide kennen dabei die Preise des Tages im Voraus. Der Plan zeigt, was in diesem Modell höchstens möglich wäre, und ist keine Anlageempfehlung.
+
+[Ausführlich und verständlich erklärt, mit Fachteil](https://sebastianhanisch.net/batterie-handeln-erklaert.html)
+        """
+    )
+# erklaerseite:einfach:end
 st.caption(
     "Strompreise: echte deutsche Day-Ahead-Preise von [SMARD.de](https://www.smard.de) "
     "(Bundesnetzagentur, öffentliche API), stündlich gemittelt aus Viertelstundenwerten."
@@ -191,6 +202,26 @@ exakte Bestwert für einen real betreibbaren Speicher.
     )
 
 with st.expander("📐 Mathematische Formulierung"):
+    # erklaerseite:lesehilfe:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/batterie-handeln-erklaert.json, nicht von Hand ändern)
+    st.markdown(
+        r"""
+**Lesehilfe.** Gegeben sind die Strompreise je Stunde, die Größe des Speichers, seine größte Lade- und Entladeleistung, der Wirkungsgrad und der Füllstand zu Beginn. Gesucht ist für jede Stunde, wie viel geladen oder entladen wird, sodass der Erlös abzüglich der Einkaufskosten möglichst groß ist und am Tagesende mindestens so viel im Speicher liegt wie zu Beginn.
+
+| Symbol | Bedeutung |
+|---|---|
+| $t$ | Stunde des Tages, von null an gezählt |
+| $\text{price}_t$ | Strompreis in Stunde $t$ (im Modell in EUR je kWh) |
+| $\text{charge}_t$ | in Stunde $t$ eingekaufte und eingeladene Energie (kWh) |
+| $\text{discharge}_t$ | in Stunde $t$ entnommene und verkaufte Energie (kWh) |
+| $\text{SoC}_t$ | Ladezustand zu Beginn von Stunde $t$ (kWh) |
+| $\eta$ | Wirkungsgrad eines vollen Lade-Entlade-Zyklus, je zur Hälfte als Wurzel beim Laden und beim Entladen |
+| $C,\ P_{\max}$ | Kapazität des Speichers und größte Lade- oder Entladeleistung |
+| $z_t$ | Schalter je Stunde: bei 1 darf in Stunde $t$ geladen, bei 0 entladen werden (nur bei negativen Preisen nötig) |
+
+[Schritt für Schritt erklärt, mit Herleitung und Literatur](https://sebastianhanisch.net/batterie-handeln-erklaert.html#fachleute)
+        """
+    )
+    # erklaerseite:lesehilfe:end
     st.markdown(
         r"""
 **Entscheidungsvariablen** (für jede Stunde $t = 0, \dots, 23$):
